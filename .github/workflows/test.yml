@@ -5,13 +5,13 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    strategy:
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Offline tests
-        shell: ${{ matrix.shell }}
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: ./tests/Test-CampusLink.ps1
+      - name: PowerShell 7
+        shell: pwsh
         run: ./tests/Test-CampusLink.ps1
