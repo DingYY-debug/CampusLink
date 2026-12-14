@@ -1,0 +1,15 @@
+{
+  "intervalSeconds": 900,
+  "retrySeconds": 20,
+  "cooldownSeconds": 300,
+  "probes": [
+    { "url": "http://www.msftconnecttest.com/connecttest.txt", "status": 200, "text": "Microsoft Connect Test" },
+    { "url": "http://connect.rom.miui.com/generate_204", "status": 204 }
+  ],
+  "profiles": [
+    { "name": "AHJZU Dorm 5G", "ssid": "安建大宿舍-5G", "autoJoin": false, "mode": "ahjzu" },
+    { "name": "AHJZU Dorm 2.4G", "ssid": "安建大宿舍-2.4G", "autoJoin": false, "mode": "ahjzu" },
+    { "name": "AHJZU Campus 5G", "ssid": "ahjzu_5G", "autoJoin": false, "mode": "ahjzu" },
+    { "name": "AHJZU Campus 2.4G", "ssid": "ahjzu_2.4G", "autoJoin": false, "mode": "ahjzu" }
+  ]
+}

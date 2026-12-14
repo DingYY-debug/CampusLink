@@ -1,0 +1,23 @@
+{
+  "intervalSeconds": 900,
+  "retrySeconds": 20,
+  "cooldownSeconds": 300,
+  "probes": [
+    { "url": "http://www.msftconnecttest.com/connecttest.txt", "status": 200, "text": "Microsoft Connect Test" },
+    { "url": "https://www.gstatic.com/generate_204", "status": 204 }
+  ],
+  "profiles": [
+    {
+      "name": "North campus",
+      "ssid": "University-Student",
+      "autoJoin": false,
+      "mode": "monitor"
+    },
+    {
+      "name": "Dorm Ethernet",
+      "network": "Dormitory",
+      "gateway": "192.0.2.1",
+      "mode": "monitor"
+    }
+  ]
+}

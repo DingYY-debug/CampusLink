@@ -1,0 +1,13 @@
+# Private campus profiles, logs, credentials and third-party clients
+*
+!*/
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/CampusLink.ps1
+!/CampusLink.Core.ps1
+!/profiles.example.json
+!/profiles.ahjzu.json
+!/tests/Test-CampusLink.ps1
+!/.github/workflows/test.yml
