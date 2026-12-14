@@ -93,7 +93,7 @@ Assert-Rejected $cfg 'duplicate profile name'
 $sandbox = Join-Path $PSScriptRoot ([guid]::NewGuid().ToString())
 [void][IO.Directory]::CreateDirectory($sandbox)
 try {
-    foreach ($name in 'CampusLink.ps1','CampusLink.Core.ps1','profiles.ahjzu.json','profiles.example.json') {
+    foreach ($name in 'CampusLink.ps1','CampusLink.Core.ps1','CampusLink.Account.ps1','profiles.ahjzu.json','profiles.example.json') {
         Copy-Item -LiteralPath (Join-Path $root $name) -Destination $sandbox
     }
     $exe = (Get-Process -Id $PID).Path
@@ -119,8 +119,60 @@ try {
     Assert-Equal (Invoke-LinkCheck $wiredConfig (New-WatchState)) 'matched=Campus probes-failed mode=pppoe' 'preview dial'
     function Get-LinkSnapshot { return [pscustomobject]@{Kind='unknown'} }
     Assert-Equal (Invoke-LinkAction 'pppoe' $wiredConfig.profiles[4] @{Kind='carrier'} $wiredConfig (New-WatchState)) 'network-changed' 'abort stale action'
+    $sample = New-ClientIni 'testUser' 'testValue' 'example'
+    $cipher = Protect-CampusAccount $sample
+    Assert-Equal ([Text.Encoding]::UTF8.GetString($cipher).Contains('testValue')) $false 'ciphertext only'
+    $samplePath = Join-Path $sandbox 'sample.dpapi'
+    [IO.File]::WriteAllBytes($samplePath,$cipher)
+    Assert-Equal ([Linq.Enumerable]::SequenceEqual($sample,(Read-CampusAccount $samplePath))) $true 'DPAPI round trip'
+    $cipher[-1] = $cipher[-1] -bxor 1
+    [IO.File]::WriteAllBytes($samplePath,$cipher)
+    $rejected = $false
+    try { [void](Read-CampusAccount $samplePath) } catch { $rejected = $true }
+    Assert-Equal $rejected $true 'reject modified vault'
+    $rejected = $false
+    try { [void](New-ClientIni 'name' ('test' + [char]10 + 'isp=value') 'demo') } catch { $rejected = $true }
+    Assert-Equal $rejected $true 'reject multiline data'
+    function Read-Host($Prompt,[switch]$AsSecureString) {
+        if ($AsSecureString) { return (ConvertTo-SecureString 'testValue' -AsPlainText -Force) }
+        return 'example'
+    }
+    function New-CampusAccount($Source,$Data) {
+        if (![Text.Encoding]::UTF8.GetString($Data).Contains('password = testValue')) { throw 'Input lost.' }
+        return [pscustomobject]@{Id=('a'*32);Digest=('B'*64)}
+    }
+    function Get-LinkSnapshot { return [pscustomobject]@{Kind='wifi'; Ssid='TestWifi'} }
+    $Command = 'Init'
+    $Config = Join-Path $sandbox 'client.local.json'
+    $DialEntry = ''
+    $SaveLogin = $true
+    $ClientPath = $exe
+    Initialize-LinkConfig | Out-Null
+    $json = [IO.File]::ReadAllText($Config)
+    Assert-Equal $json.Contains('testValue') $false 'no credentials in config'
+    $secureSettings = $json | ConvertFrom-Json
+    Assert-Settings $secureSettings
+    $p = $secureSettings.profiles[0]
+    Assert-Equal $p.mode 'account' 'client login stored'
+    $state = New-WatchState
+    Assert-Equal (Get-NextAction $state $p wifi $false $now 300) 'confirming' 'confirm before login'
+    foreach ($n in 0,1,2) {
+        Assert-Equal (Get-NextAction $state $p wifi $false $now.AddMinutes(6*$n) 300) 'account' 'request account login'
+    }
+    Assert-Equal (Get-NextAction $state $p wifi $false $now.AddMinutes(18) 300) 'login-backoff' 'limit failed logins'
+    Assert-Equal (Get-NextAction $state $p wifi $true $now.AddMinutes(20) 300) 'online' 'recover after login'
+    Assert-Equal $state.Attempts.Count 0 'reset after recovery'
+    $p.accountId = '..\other'
+    Assert-Rejected $secureSettings 'reject invalid account path'
+    function Set-WindowsDialAccount($Entry,$UserName,$Password) {
+        if ($Entry -ne 'Dorm PPPoE' -or $Password -ne 'testValue' -or $UserName -ne 'testValue') { throw 'Wrong RAS parameters.' }
+        $script:called = $true
+    }
+    $script:called = $false
+    Set-CampusLogin $wiredConfig.profiles[4]
+    Assert-Equal $script:called $true 'RAS account prompt'
 } finally {
-    foreach ($name in 'CampusLink.ps1','CampusLink.Core.ps1','profiles.ahjzu.json','profiles.example.json','profiles.local.json','wired.local.json') {
+    foreach ($name in 'CampusLink.ps1','CampusLink.Core.ps1','CampusLink.Account.ps1','profiles.ahjzu.json','profiles.example.json','profiles.local.json','wired.local.json','client.local.json','sample.dpapi') {
         $file = Join-Path $sandbox $name
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     }

@@ -7,6 +7,7 @@
 !/LICENSE
 !/CampusLink.ps1
 !/CampusLink.Core.ps1
+!/CampusLink.Account.ps1
 !/profiles.example.json
 !/profiles.ahjzu.json
 !/tests/Test-CampusLink.ps1

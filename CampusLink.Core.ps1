@@ -65,6 +65,13 @@ function Assert-Settings($Settings) {
         }
         if ($p.mode -isnot [string]) { throw 'Missing mode.' }
         switch ($p.mode) {
+            'account' {
+                $fields += 'accountId','clientHash'
+                if ($p.accountId -isnot [string] -or $p.accountId -cnotmatch '^[0-9a-f]{32}$' -or
+                    $p.clientHash -isnot [string] -or $p.clientHash -cnotmatch '^[A-F0-9]{64}$') {
+                    throw 'Invalid protected client profile.'
+                }
+            }
             'client' {
                 $fields += 'clientPath'
                 if (!(Test-Label $p.clientPath) -or $p.clientPath -notmatch '^[a-zA-Z]:\\.+\.exe$') {
@@ -80,7 +87,7 @@ function Assert-Settings($Settings) {
             }
             'pppoe' {}
             'monitor' {}
-            default { throw 'Choose client, portal, pppoe, ahjzu or monitor.' }
+            default { throw 'Choose client, account, portal, pppoe, ahjzu or monitor.' }
         }
         Assert-Fields $p $fields
     }
@@ -173,7 +180,7 @@ function Test-CampusOnline($Settings) {
 }
 
 function New-WatchState {
-    return @{ Current=''; Failures=0; LastAction=@{}; PortalShown=@{}; DialBlocked=@{} }
+    return @{ Current=''; Failures=0; LastAction=@{}; PortalShown=@{}; DialBlocked=@{}; Attempts=@{} }
 }
 
 function Get-NextAction($State, $Profile, $Kind, $Online, $Now, $Cooldown) {
@@ -183,6 +190,7 @@ function Get-NextAction($State, $Profile, $Kind, $Online, $Now, $Cooldown) {
     if (!$Profile) { return 'unmatched' }
     if ($Online) {
         $State.PortalShown.Remove($key)
+        $State.Attempts.Remove($key)
         return 'online'
     }
     if ($Kind -eq 'idle') { $action = 'join' }
@@ -197,6 +205,13 @@ function Get-NextAction($State, $Profile, $Kind, $Online, $Now, $Cooldown) {
     }
     if ($State.LastAction.ContainsKey($key) -and ($Now - $State.LastAction[$key]).TotalSeconds -lt $Cooldown) {
         return 'cooldown'
+    }
+    if ($action -eq 'account') {
+        if ($State.Attempts[$key] -ge 3) {
+            if (($Now - $State.LastAction[$key]).TotalMinutes -lt 60) { return 'login-backoff' }
+            $State.Attempts[$key] = 0
+        }
+        $State.Attempts[$key]++
     }
     $State.LastAction[$key] = $Now
     return $action
