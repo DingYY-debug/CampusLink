@@ -180,7 +180,7 @@ function Test-CampusOnline($Settings) {
 }
 
 function New-WatchState {
-    return @{ Current=''; Failures=0; LastAction=@{}; PortalShown=@{}; DialBlocked=@{}; Attempts=@{} }
+    return @{ Current=''; Failures=0; LastAction=@{}; PortalShown=@{}; DialBlocked=@{}; Attempts=@{}; Pending=$null }
 }
 
 function Get-NextAction($State, $Profile, $Kind, $Online, $Now, $Cooldown) {

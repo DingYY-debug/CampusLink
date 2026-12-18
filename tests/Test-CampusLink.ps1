@@ -162,6 +162,31 @@ try {
     Assert-Equal (Get-NextAction $state $p wifi $false $now.AddMinutes(18) 300) 'login-backoff' 'limit failed logins'
     Assert-Equal (Get-NextAction $state $p wifi $true $now.AddMinutes(20) 300) 'online' 'recover after login'
     Assert-Equal $state.Attempts.Count 0 'reset after recovery'
+    $triggers = @(New-LinkTriggers ([Security.Principal.WindowsIdentity]::GetCurrent().Name))
+    Assert-Equal $triggers.Count 2 'only two triggers'
+    Assert-Equal $triggers[0].CimClass.CimClassName 'MSFT_TaskLogonTrigger' 'current user login trigger'
+    Assert-Equal $triggers[1].Repetition.Interval 'PT5M' 'scheduler recovery interval'
+    Assert-Equal ([bool]$triggers[1].Repetition.Duration) $false 'no expiry'
+    Assert-Equal ([bool]$triggers[1].Repetition.StopAtDurationEnd) $false 'no timer termination'
+    # No real login or Internet calls. A successful process exit still needs a fresh probe.
+    function Invoke-LinkAction($Action) {
+        if ($Action -ne 'account') { throw 'Unexpected action.' }
+        return 'client-completed'
+    }
+    $state = New-WatchState
+    $Command = 'Run'
+    Assert-Equal (Invoke-LinkCheck $secureSettings $state) 'confirming' 'offline confirmation'
+    Assert-Equal (Invoke-LinkCheck $secureSettings $state) 'client-completed' 'client called'
+    Assert-Equal (Invoke-LinkCheck $secureSettings $state) 'reconnect-offline' 'failed probe after login'
+    Assert-Equal (Invoke-LinkCheck $secureSettings $state) 'cooldown' 'do not hammer login'
+    $state = New-WatchState
+    [void](Invoke-LinkCheck $secureSettings $state)
+    [void](Invoke-LinkCheck $secureSettings $state)
+    function Test-CampusOnline { return $true }
+    Assert-Equal (Invoke-LinkCheck $secureSettings $state) 'reconnected' 'verified recovery'
+    Assert-Equal (Invoke-LinkCheck $secureSettings $state) 'online' 'healthy steady state'
+    $state.Pending = 'Another school'
+    Assert-Equal (Invoke-LinkCheck $secureSettings $state) 'reconnect-unverified' 'no success on another network'
     $p.accountId = '..\other'
     Assert-Rejected $secureSettings 'reject invalid account path'
     function Set-WindowsDialAccount($Entry,$UserName,$Password) {
